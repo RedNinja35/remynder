@@ -216,33 +216,66 @@ class SettingsWindow(QDialog):
     def _build_ui(self, icon: QIcon, center: QPoint) -> None:
         self.setWindowTitle("Settings")
         self.setWindowIcon(icon)
-        self.setGeometry(
-            int(center.x() - (SETTINGS_WINDOW_WIDTH / 2)),
-            int(center.y() - (SETTINGS_WINDOW_HEIGHT / 2)),
-            SETTINGS_WINDOW_WIDTH,
-            SETTINGS_WINDOW_HEIGHT,
-        )
 
-        spin_box = QSpinBox()
-        spin_box.setRange(1, DAY_IN_MINUTES)
-        self.spin_box = spin_box
 
-        text_field = QTextEdit()
-        self.text_field = text_field
+        outer_layout = QVBoxLayout(self)
+
+        self.frame = QFrame()
+        outer_layout.addWidget(self.frame)
+
+        layout = QVBoxLayout(self.frame)
+        layout.setSpacing(14)
+
+        self.spin_box = QSpinBox()
+        self.spin_box.setRange(1, DAY_IN_MINUTES)
+
+        self.text_field = QTextEdit()
 
         self.save_button = QPushButton()
         self.save_button.setText("Save")
         self.save_button.setMaximumWidth(120)
+        self.save_button.setObjectName("okButton")
+        self.save_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.save_button.setDefault(True)
 
-        layout = QVBoxLayout()
+        button_column = QHBoxLayout()
+        button_column.addStretch()
+        button_column.addWidget(self.save_button)
+        button_column.addStretch()
+
         layout.addWidget(QLabel(text="Interval in minutes"))
-        layout.addWidget(spin_box)
+        layout.addWidget(self.spin_box)
         layout.addWidget(QLabel(text="Messages"))
-        layout.addWidget(text_field)
-        layout.addWidget(self.save_button)
+        layout.addWidget(self.text_field)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addSpacing(6)
+        layout.addLayout(button_column)
 
-        self.setLayout(layout)
+        #self.setLayout(layout)
+        self._set_shadow()
+        self._set_theme()
+        self._show_window()
+
+    def _set_shadow(self) -> None:
+        self.shadow = QGraphicsDropShadowEffect(self.frame)
+        self.shadow.setBlurRadius(40)
+        self.shadow.setOffset(0, 8)
+        self.frame.setGraphicsEffect(self.shadow)
+
+    def _set_theme(self) -> None:
+        mode = "dark" if is_dark_mode() else "light"
+        self.setStyleSheet(STYLESHEET.substitute(THEMES[mode]))
+        self.shadow.setColor(SHADOW_COLORS[mode])
+
+    def _show_window(self) -> None:
+        self.adjustSize()
+        screen = self.screen()
+        if screen is not None:
+            area = screen.availableGeometry()
+            self.move(area.center() - self.rect().center())
+        self.raise_()
+        self.activateWindow()
+        self.save_button.setFocus()
 
     def _add_button_events(self) -> None:
         self.save_button.clicked.connect(self._save_settings)
