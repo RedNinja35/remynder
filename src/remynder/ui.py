@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 from string import Template
 
-from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtCore import QPoint, Qt, QSize
 from PyQt6.QtGui import QAction, QColor, QFont, QGuiApplication, QIcon
 from PyQt6.QtWidgets import (
     QApplication,
@@ -163,8 +163,8 @@ class GuiService:
         tray.insert_action(1, settings_action)
 
         self.tray = tray
-        self.reminder_window: PopupWindow | None = None
-        self.settings_window: QDialog | None = None
+        self.reminder_window: BaseDialog | None = None
+        self.settings_window: BaseDialog | None = None
 
     @property
     def center(self) -> QPoint:
@@ -174,21 +174,19 @@ class GuiService:
         return QPoint(0, 0)
 
     def show_popup(self, message: str, reset: Callable[[], None]) -> None:
-        reminder_window = PopupWindow(message, reset)
-        reminder_window.setWindowTitle("Remynder")
-        reminder_window.setWindowIcon(self._icon)
-
-        reminder_window.show()
-        self.reminder_window = reminder_window
+        window = PopupWindow(message, reset)
+        window.setWindowIcon(self._icon)
+        window.show_centered()
+        self.reminder_window = window
 
     def _open_settings_window(self) -> None:
-        if self.settings_window is None:
-            self.settings_window = SettingsWindow(
+        window = self.settings_window
+        if window is None:
+            window = SettingsWindow(
                 self._icon, self._config, self._on_save
             )
-        self.settings_window.show()
-        self.settings_window.raise_()
-        self.settings_window.activateWindow()
+            self.settings_window = window
+        window.show_centered()
 
     def _toggle_active(self) -> None:
         self._disabled = not self._disabled
@@ -207,7 +205,7 @@ class BaseDialog(QDialog):
     def _set_theme(self) -> None:
         self.setStyleSheet(STYLESHEET.substitute(THEMES[self._get_mode()]))
 
-    def _show_centered(self, focus_widget: QWidget | None = None) -> None:
+    def show_centered(self, focus_widget: QWidget | None = None) -> None:
         self.adjustSize()
         screen = self.screen()
         if screen is not None:
@@ -275,9 +273,6 @@ class SettingsWindow(BaseDialog):
         layout.addLayout(button_column)
 
         self._set_theme()
-        self._show_centered()
-
-        self.resize(SETTINGS_WINDOW_MIN_WIDTH, self.sizeHint().height())
 
     def _add_button_events(self) -> None:
         self.save_button.clicked.connect(self._save_settings)
@@ -297,11 +292,15 @@ class SettingsWindow(BaseDialog):
         self._on_save(self._config)
         self.close()
 
+    def sizeHint(self) -> QSize:
+        return QSize(SETTINGS_WINDOW_MIN_WIDTH, SETTINGS_WINDOW_HEIGHT)
+
 
 class PopupWindow(BaseDialog):
     def __init__(self, message: str, reset: Callable[[], None]):
         super().__init__()
         self.reset = reset
+        self.setWindowTitle("Remynder")
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -349,7 +348,6 @@ class PopupWindow(BaseDialog):
 
         self._set_shadow()
         self._set_theme()
-        self._show_centered()
 
     def on_close(self) -> None:
         self.reset()
