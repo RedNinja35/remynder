@@ -93,7 +93,7 @@ QLabel {
 #okButton:focus   { border: 2px solid $focus; }
 """)
 
-SETTINGS_WINDOW_WIDTH = 1000
+SETTINGS_WINDOW_MIN_WIDTH = 800
 SETTINGS_WINDOW_HEIGHT = 400
 ICON_PATH = "resources/remynder.png"
 DELIMITER = "\n"
@@ -184,7 +184,7 @@ class GuiService:
     def _open_settings_window(self) -> None:
         if self.settings_window is None:
             self.settings_window = SettingsWindow(
-                self._icon, self._config, self.center, self._on_save
+                self._icon, self._config, self._on_save
             )
         self.settings_window.show()
         self.settings_window.raise_()
@@ -197,26 +197,59 @@ class GuiService:
         else:
             self.toggle_action.setText("Disable")
 
+class BaseDialog(QDialog):
+    """Base class for all dialogs"""
 
-class SettingsWindow(QDialog):
+    @staticmethod
+    def _get_mode():
+        return "dark" if is_dark_mode() else "light"
+
+    def _set_theme(self) -> None:
+        self.setStyleSheet(STYLESHEET.substitute(THEMES[self._get_mode()]))
+
+    def _show_centered(self, focus_widget: QWidget | None = None) -> None:
+        self.adjustSize()
+        screen = self.screen()
+        if screen is not None:
+            area = screen.availableGeometry()
+            self.move(area.center() - self.rect().center())
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        if focus_widget is not None:
+            focus_widget.setFocus()
+
+    @staticmethod
+    def _make_primary_button(text: str) -> tuple[QPushButton, QHBoxLayout]:
+        button = QPushButton(text)
+        button.setObjectName("okButton")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setDefault(True)
+
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button)
+        row.addStretch()
+        return button, row
+
+
+class SettingsWindow(BaseDialog):
     def __init__(
         self,
         icon: QIcon,
         config: Config,
-        center: QPoint,
         on_save: Callable[[Config], None],
     ) -> None:
         super().__init__()
         self._on_save = on_save
         self._config = config
-        self._build_ui(icon, center)
+        self._build_ui(icon)
         self._load_settings(config)
         self._add_button_events()
 
-    def _build_ui(self, icon: QIcon, center: QPoint) -> None:
+    def _build_ui(self, icon: QIcon) -> None:
         self.setWindowTitle("Settings")
         self.setWindowIcon(icon)
-
 
         outer_layout = QVBoxLayout(self)
 
@@ -231,17 +264,7 @@ class SettingsWindow(QDialog):
 
         self.text_field = QTextEdit()
 
-        self.save_button = QPushButton()
-        self.save_button.setText("Save")
-        self.save_button.setMaximumWidth(120)
-        self.save_button.setObjectName("okButton")
-        self.save_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.save_button.setDefault(True)
-
-        button_column = QHBoxLayout()
-        button_column.addStretch()
-        button_column.addWidget(self.save_button)
-        button_column.addStretch()
+        self.save_button, button_column = self._make_primary_button("Save")
 
         layout.addWidget(QLabel(text="Interval in minutes"))
         layout.addWidget(self.spin_box)
@@ -251,31 +274,10 @@ class SettingsWindow(QDialog):
         layout.addSpacing(6)
         layout.addLayout(button_column)
 
-        #self.setLayout(layout)
-        self._set_shadow()
         self._set_theme()
-        self._show_window()
+        self._show_centered()
 
-    def _set_shadow(self) -> None:
-        self.shadow = QGraphicsDropShadowEffect(self.frame)
-        self.shadow.setBlurRadius(40)
-        self.shadow.setOffset(0, 8)
-        self.frame.setGraphicsEffect(self.shadow)
-
-    def _set_theme(self) -> None:
-        mode = "dark" if is_dark_mode() else "light"
-        self.setStyleSheet(STYLESHEET.substitute(THEMES[mode]))
-        self.shadow.setColor(SHADOW_COLORS[mode])
-
-    def _show_window(self) -> None:
-        self.adjustSize()
-        screen = self.screen()
-        if screen is not None:
-            area = screen.availableGeometry()
-            self.move(area.center() - self.rect().center())
-        self.raise_()
-        self.activateWindow()
-        self.save_button.setFocus()
+        self.resize(SETTINGS_WINDOW_MIN_WIDTH, self.sizeHint().height())
 
     def _add_button_events(self) -> None:
         self.save_button.clicked.connect(self._save_settings)
@@ -296,7 +298,7 @@ class SettingsWindow(QDialog):
         self.close()
 
 
-class PopupWindow(QDialog):
+class PopupWindow(BaseDialog):
     def __init__(self, message: str, reset: Callable[[], None]):
         super().__init__()
         self.reset = reset
@@ -335,18 +337,10 @@ class PopupWindow(QDialog):
         text.setMinimumWidth(360)
         text.setMaximumWidth(520)
 
-        self.button = QPushButton("OK")
-        self.button.setObjectName("okButton")
-        self.button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.button.setDefault(True)
+        self.button, button_column = self._make_primary_button("OK")
 
         self.button.clicked.connect(self.on_close)
         self.finished.connect(self.on_close)
-
-        button_column = QHBoxLayout()
-        button_column.addStretch()
-        button_column.addWidget(self.button)
-        button_column.addStretch()
 
         layout.addWidget(title)
         layout.addWidget(text)
@@ -355,7 +349,7 @@ class PopupWindow(QDialog):
 
         self._set_shadow()
         self._set_theme()
-        self._show_window()
+        self._show_centered()
 
     def on_close(self) -> None:
         self.reset()
@@ -368,16 +362,6 @@ class PopupWindow(QDialog):
         self.card.setGraphicsEffect(self.shadow)
 
     def _set_theme(self) -> None:
-        mode = "dark" if is_dark_mode() else "light"
-        self.setStyleSheet(STYLESHEET.substitute(THEMES[mode]))
-        self.shadow.setColor(SHADOW_COLORS[mode])
+        super()._set_theme()
+        self.shadow.setColor(SHADOW_COLORS[self._get_mode()])
 
-    def _show_window(self) -> None:
-        self.adjustSize()
-        screen = self.screen()
-        if screen is not None:
-            area = screen.availableGeometry()
-            self.move(area.center() - self.rect().center())
-        self.raise_()
-        self.activateWindow()
-        self.button.setFocus()
