@@ -23,6 +23,9 @@ uv run pyinstaller --onefile --windowed --name remynder --icon=resources/remynde
 ## Features
 
 Remynder zeigt in einem festgelegten, zeitlichen Abstand einen Reminder an.
+
+![reminder.png](reminder.png)
+
 In den Einstellungen können die Texte definiert werden, die im Reminder angezeigt werden.
 
 Die einzelnen Sätze werden mittel new line getrennt. 
@@ -30,7 +33,8 @@ Der Reminder wählt bei jeder Ausführung einen zufälligen Satz.
 
 Weiterhin kann die Intervalldauer in Minuten festgelegt werden.
 
-![](image.png)
+![settings.png](settings.png)
 
 Die Anwendung ist im Systemtray zu finden.
 Dort können die Einstellungen geöffnet, der Reminder disabled/enabled werden oder die Anwendung beendet werden.
+
